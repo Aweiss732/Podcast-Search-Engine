@@ -1,0 +1,4 @@
+metadata_path: podcasts-no-audio-13GB/metadata/spotify-podcasts-2020/metadata.tsv
+transcripts_path: podcasts-no-audio-13GB/podcasts-transcripts-0to2/spotify-podcasts-2020/podcasts-transcripts
+url: http://localhost:9200
+clip_duration: 120
