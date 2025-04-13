@@ -145,7 +145,7 @@ class SearchEngineUI(QWidget):
         self.perform_search()
 
     def perform_search(self):
-        clip_length = self.clip_length_input.value()  # 获取 QSpinBox 的数值
+        clip_length = self.clip_length_input.value()
         query_text = self.search_input.text()
         results = f"search result：\nsearch query：{query_text}\nclip length：{clip_length}s\n"
         self.result_area.setText(results)
