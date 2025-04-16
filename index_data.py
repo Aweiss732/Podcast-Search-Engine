@@ -27,6 +27,14 @@ def process_transcript(file_path, metadata):
 
             start_time = float(words[0]['startTime'].rstrip('s'))
             end_time = float(words[-1]['endTime'].rstrip('s'))
+
+            word_details = []
+            for word in words:
+                word_details.append({
+                    "word": word['word'],
+                    "start_time": float(word['startTime'].rstrip('s')),
+                    "end_time": float(word['endTime'].rstrip('s'))
+                })
             
             yield {
                 "_index": index_name,
@@ -36,6 +44,7 @@ def process_transcript(file_path, metadata):
                         "episode_id": episode_id,
                         "episode_uri": episode_metadata.get("episode_uri"),
                         "text": alternative['transcript'],
+                        "words": word_details,
                         "start_time": start_time,
                         "end_time": end_time,
                         "episode_name": episode_metadata.get("episode_name"),
@@ -80,14 +89,14 @@ def index_directory(root_dir, metadata):
                 try:
                     completed, errors = helpers.bulk(es, process_transcript(transcript_path, metadata))
                     total += completed
-                    print(f"Indexed {completed} from {file}. Total count: {total}")
+                    #print(f"Indexed {completed} from {file}. Total count: {total}")
                 except Exception as e:
                     print(f"Error indexing {file}: {str(e)}")
 
 
 if __name__ == "__main__":
     metadata_path = config['metadata_path']
-    transcripts_path = config['transcripts_path']
+    transcripts_path = config['transcripts_path_1']
 
     metadata = load_metadata(metadata_path)
     print("lodaded metadata")
