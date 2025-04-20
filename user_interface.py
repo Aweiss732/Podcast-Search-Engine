@@ -1,14 +1,18 @@
 import sys
-from PyQt5.QtWidgets import QApplication, QWidget, QVBoxLayout, QSpinBox, QHBoxLayout, QLineEdit, QCheckBox, QPushButton, QTextEdit, QLabel, QFrame
+from PyQt5.QtWidgets import QTableWidget, QHeaderView, QApplication, QWidget, QVBoxLayout, QSpinBox, QHBoxLayout, QLineEdit, QCheckBox, QPushButton, QTextEdit, QLabel, QFrame, QDialog, QTableWidgetItem
+
 from PyQt5.QtGui import QFont, QIcon
 from PyQt5.QtCore import QPropertyAnimation, QRect
 import ctypes
 ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("myappid")
+from searcher import Searcher
+from PyQt5.QtCore import Qt
 
 class SearchEngineUI(QWidget):
-    def __init__(self):
+    def __init__(self, searcher):
         super().__init__()
         self.init_ui()
+        self.searcher = searcher
 
     def init_ui(self):
         self.setWindowTitle("Search Engine")
@@ -74,8 +78,8 @@ class SearchEngineUI(QWidget):
             """
             QLineEdit {
                 border: 2px solid #cccccc;
-                border-radius: 5px;
-                padding: 5px;
+                border-radius: 8px;
+                padding: 10px;
                 background-color: #ffffff;
             }
             QLineEdit:focus {
@@ -106,24 +110,31 @@ class SearchEngineUI(QWidget):
         )
         self.search_button.clicked.connect(self.animate_button)
 
-        self.result_area = QTextEdit(self)
-        self.result_area.setReadOnly(True)
-        self.result_area.setFont(QFont("Arial", 12))
-        self.result_area.setStyleSheet(
-            """
-            QTextEdit {
-                border: 2px solid #cccccc;
-                border-radius: 5px;
-                padding: 5px;
-                background-color: #ffffff;
-            }
-            """
-        )
+        # self.result_area = QTextEdit(self)
+        # self.result_area.setReadOnly(True)
+        # self.result_area.setFont(QFont("Arial", 12))
+        # self.result_area.setStyleSheet(
+        #     """
+        #     QTextEdit {
+        #         border: 2px solid #cccccc;
+        #         border-radius: 5px;
+        #         padding: 5px;
+        #         background-color: #ffffff;
+        #     }
+        #     """
+        # )
+
+        self.result_table = QTableWidget(self)
+        self.result_table.setColumnCount(4)
+        self.result_table.setHorizontalHeaderLabels(["Show Name", "Episode Name", "Duration[Start,End](s)", "Score"])
+        self.result_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        self.result_table.cellDoubleClicked.connect(self.show_detail_window)
+
 
         layout.addWidget(self.search_input)
         layout.addWidget(self.search_button)
-        layout.addWidget(self.result_area)
-
+        #layout.addWidget(self.result_area)
+        layout.addWidget(self.result_table)
         self.setLayout(layout)
 
     def animate_button(self):
@@ -147,12 +158,67 @@ class SearchEngineUI(QWidget):
     def perform_search(self):
         clip_length = self.clip_length_input.value()
         query_text = self.search_input.text()
-        results = f"search result：\nsearch query：{query_text}\nclip length：{clip_length}s\n"
-        self.result_area.setText(results)
 
+
+
+        results = self.searcher.search(query_text)
+        completed = self.searcher.complete_segment(results)
+        completed = self.searcher.rerank_result(completed)
+
+        self.completed_data = completed
+
+        self.result_table.setRowCount(len(completed))
+        for row, clip in enumerate(completed):
+            self.result_table.setItem(row, 0, QTableWidgetItem(str(clip.show_name)))
+            self.result_table.setItem(row, 1, QTableWidgetItem(str(clip.episode_name)))
+            self.result_table.setItem(row, 2, QTableWidgetItem(str(int(round(clip.time, 0)))+"["+str(clip.start)+","+str(clip.end)+"]"))
+            self.result_table.setItem(row, 3, QTableWidgetItem(str(round(clip.score, 10))))
+
+        # results = f"search result：\nsearch query：{query_text}\nclip length：{clip_length}s\n"
+        # output = ""
+        # j = 0
+        # for clip in completed:
+        #     output += "----------------------c-----------------------------\n"
+        #     output += "PODCAST " + str(j) + "\n"
+        #     output += "TRANSCRIPT:\\n " + clip.text + "\n"
+        #     output += "SEGMENT DURATION: " + str(int(round(clip.time, 0))) + " secs\n"
+        #     output += "SCORE: " + str(round(clip.score, 10)) + "\n"
+        #     output += "id " + str(clip.show_id) + "\n"
+        #     j += 1
+        #
+        # self.result_area.setText(output)
+
+    def show_detail_window(self, row, _):
+        clip = self.completed_data[row]
+        detail_window = DetailWindow(clip.text, self)
+        detail_window.show()
+
+
+
+
+class DetailWindow(QDialog):
+    def __init__(self, text, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Transcript Detail")
+        self.resize(800, 500)
+
+        self.setWindowFlags(Qt.Window | Qt.WindowMinMaxButtonsHint | Qt.WindowCloseButtonHint)
+
+        self.setSizeGripEnabled(True)
+
+        layout = QVBoxLayout()
+        self.setLayout(layout)
+
+        text_edit = QTextEdit(self)
+        text_edit.setPlainText(text)
+        text_edit.setReadOnly(True)
+        layout.addWidget(text_edit)
 
 if __name__ == "__main__":
+    path = "podcast_transcripts"
+    searcher = Searcher(path)
+
     app = QApplication(sys.argv)
-    window = SearchEngineUI()
+    window = SearchEngineUI(searcher)
     window.show()
     sys.exit(app.exec_())
