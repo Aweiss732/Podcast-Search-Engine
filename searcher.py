@@ -49,9 +49,13 @@ class Searcher:
         i = 0
         while i < len(hits):
             hit = hits[i]
+            show_name = hit["_source"].get("show_name")
+            episode_name = hit["_source"].get("episode_name")
             episode_id = hit["_source"].get("episode_id")
             segment = hit["_source"].get("text", "")
             total_time = float(hit["_source"].get("end_time")) - float(hit["_source"].get("start_time"))
+            start = float(hit["_source"].get("start_time"))
+            end = float(hit["_source"].get("end_time"))
            
            # We go through the results and merge those that belong
            # to the same episode
@@ -68,6 +72,7 @@ class Searcher:
                     for w in word_list:
                         segment += " " + w['word']
                         total_time += w['end_time'] - w['start_time']
+                        end = w['end_time']
                         if sentence_to_finish==False and total_time>=seconds:
                             sentence_to_finish = True
                             #segment += " TO FINSIH "
@@ -86,6 +91,9 @@ class Searcher:
 
             # Create and set the text for the clip
             clip = N_clip(episode_id)
+            clip.set_show_name(show_name)
+            clip.set_start_end_time(start, end)
+            clip.set_episode_name(episode_name)
             clip.set_text(segment.strip())
             clip.set_time(total_time)
             clip.score *= hit['_score'] 
@@ -141,6 +149,10 @@ class N_clip:
         self.show_description = None
         self.time = None
         self.score = 1.0
+        self.show_name = None
+        self.episode_name = None
+        self.start = None
+        self.end = None
     
     def set_text(self, text):
         self.text = text
@@ -150,6 +162,16 @@ class N_clip:
 
     def set_show_description(self, text):
         self.show_description = text
+
+    def set_show_name(self, show_name):
+        self.show_name = show_name
+
+    def set_episode_name(self, episode_name):
+        self.episode_name = episode_name
+
+    def set_start_end_time(self, start, end):
+        self.start = start
+        self.end = end
     
 
 
@@ -170,6 +192,9 @@ if __name__ == "__main__":
         searcher.print_search(completed)
         end = time.time()
         print("\nSearch time:", end-start)
+
+
+
 
 
 
