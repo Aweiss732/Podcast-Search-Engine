@@ -17,6 +17,7 @@ def process_transcript(file_path, metadata):
     episode_id = os.path.basename(file_path).split('.')[0]
     episode_metadata = metadata.get(episode_id, {})
     
+    segment_id = 0
     for result in data.get('results', []):
         alternatives = result.get('alternatives', [])
         alternative = alternatives[0]
@@ -42,6 +43,7 @@ def process_transcript(file_path, metadata):
                     "show_uri": episode_metadata.get("show_uri"),
                         "show_id": episode_metadata.get("show_filename_prefix"),
                         "episode_id": episode_id,
+                        "segment_id": segment_id,
                         "episode_uri": episode_metadata.get("episode_uri"),
                         "text": alternative['transcript'],
                         "words": word_details,
@@ -57,6 +59,7 @@ def process_transcript(file_path, metadata):
                         "duration": episode_metadata.get("duration")
                 }
             }
+        segment_id += 1
 
 def load_metadata(metadata_path):
     metadata = {}
