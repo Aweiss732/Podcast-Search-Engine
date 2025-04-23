@@ -27,52 +27,60 @@ class Searcher:
         })
         return result
     
-    def get_document(self, id):
+    def get_document(self, episode_id, segment_id):
         result = self.client.search(index=self.index_name, body={
-            "from": 0,
-            "size": 200, # how many results to view
-            "query": {
-                "multi_match": {
-                    "query": id,
-                    "fields": [
-                        "episode_id" , 
-                    ]
-                }
+        "from": 0,
+        "size": 200,
+        "query": {
+            "bool": {
+                "must": [
+                    { "match": { "episode_id": episode_id } },
+                    { "match": { "segment_id": segment_id } }
+                ]
             }
-        })
+        }
+    })
         return result
     
-    def complete_segment(self, result, seconds=180.0):
+    def complete_segment(self, result, seconds=120.0):
+        """
+        Return the list of completed results
+        """
+
         completed = []
         hits = result['hits']['hits']
         
         i = 0
         while i < len(hits):
             hit = hits[i]
-            show_name = hit["_source"].get("show_name")
-            episode_name = hit["_source"].get("episode_name")
             episode_id = hit["_source"].get("episode_id")
+            segment_id = hit["_source"].get("segment_id")
             segment = hit["_source"].get("text", "")
             total_time = float(hit["_source"].get("end_time")) - float(hit["_source"].get("start_time"))
-            start = float(hit["_source"].get("start_time"))
-            end = float(hit["_source"].get("end_time"))
            
            # We go through the results and merge those that belong
            # to the same episode
-            for j in range(i + 1, len(hits)):
-                next_hit = hits[j]
-                time_to_add = float(next_hit["_source"].get("end_time")) - float(next_hit["_source"].get("start_time"))
+            j = 1 # index for the segments id
+            next_hit = self.get_document(episode_id, segment_id + j)['hits']['hits']
+            
+            while(len(next_hit)>0): # if not, there are not more segments in the episode
+                next_hit = self.get_document(episode_id, segment_id + j)['hits']['hits']
+                if len(next_hit)>0:
+                    next_hit = next_hit[0]
+                else:
+                    break
+                #print(next_hit)
+                time_to_add = float(next_hit['_source'].get("end_time")) - float(next_hit['_source'].get("start_time"))
                 
                 # Adding an entire segment would go over 120 secs
                 # so we add words until we reach 120 secs and after that
                 # we add words until the sentence is finished
-                if next_hit["_source"].get("episode_id") == episode_id and total_time + time_to_add > seconds:
+                if  total_time + time_to_add > seconds:
                     word_list = next_hit["_source"].get("words", [])
                     sentence_to_finish = False
                     for w in word_list:
                         segment += " " + w['word']
                         total_time += w['end_time'] - w['start_time']
-                        end = w['end_time']
                         if sentence_to_finish==False and total_time>=seconds:
                             sentence_to_finish = True
                             #segment += " TO FINSIH "
@@ -82,21 +90,22 @@ class Searcher:
                     break 
                 
                 
-                if next_hit["_source"].get("episode_id") == episode_id :
+                else:
                     segment += " " + next_hit["_source"].get("text", "")
                     total_time += time_to_add             
                 
-                else:
-                    break  # Stop if we encounter a segment from a different episode
+                j += 1
 
             # Create and set the text for the clip
             clip = N_clip(episode_id)
-            clip.set_show_name(show_name)
-            clip.set_start_end_time(start, end)
-            clip.set_episode_name(episode_name)
-            clip.set_text(segment.strip())
-            clip.set_time(total_time)
+            clip.text = segment.strip()
+            clip.time = total_time
             clip.score *= hit['_score'] 
+            clip.start_time =  hit['_source'].get("start_time")
+            clip.end_time = clip.start_time + clip.time
+            clip.episode_name = hit["_source"].get("episode_name")
+            clip.show_name = hit["_source"].get("show_name")
+            clip.show_description = hit["_source"].get("show_description")
             
             completed.append(clip)
             i += 1  # Move to the next result
@@ -187,15 +196,12 @@ if __name__ == "__main__":
             break
         start = time.time()
         result = searcher.search(query)
+        #result = searcher.search(query, type="phrase")
         completed = searcher.complete_segment(result)
         completed = searcher.rerank_result(completed)
         searcher.print_search(completed)
         end = time.time()
         print("\nSearch time:", end-start)
-
-
-
-
 
 
 
@@ -252,30 +258,3 @@ def complete_segment(self, result, seconds=120.0):
         return completed
         """
 
-# if we index the 2-min segments: 
-"""
-body = {
-        "query": {
-            "function_score": {
-                "query": {
-                    "multi_match": {  
-                        "query": query,
-                        "fields": ["text", "episode_description^0.2"]
-                    }
-                },
-                "functions": [
-                    {
-                        # Boost segments closest to target_duration
-                        "exp": {
-                            "script": "Math.abs(doc['end_time'].value - doc['start_time'].value - params.target)",
-                            "params": {"target": 120},
-                            "scale": 60  # ±30s tolerance 
-                        }
-                    }
-                ],
-                "boost_mode": "multiply" 
-            }
-        },
-        "size": number_of_results
-    }
-    """
