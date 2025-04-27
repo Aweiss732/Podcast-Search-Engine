@@ -1,5 +1,5 @@
 import sys
-from PyQt5.QtWidgets import QTableWidget, QHeaderView, QApplication, QWidget, QVBoxLayout, QSpinBox, QHBoxLayout, QLineEdit, QCheckBox, QPushButton, QTextEdit, QLabel, QFrame, QDialog, QTableWidgetItem
+from PyQt5.QtWidgets import QTableWidget, QHeaderView, QApplication, QWidget, QVBoxLayout, QSpinBox, QHBoxLayout, QLineEdit, QCheckBox, QPushButton, QTextEdit, QLabel, QFrame, QDialog, QTableWidgetItem, QButtonGroup
 
 from PyQt5.QtGui import QFont, QIcon
 from PyQt5.QtCore import QPropertyAnimation, QRect
@@ -7,6 +7,7 @@ import ctypes
 ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("myappid")
 from searcher import Searcher
 from PyQt5.QtCore import Qt
+import threading
 
 class SearchEngineUI(QWidget):
     def __init__(self, searcher):
@@ -35,7 +36,7 @@ class SearchEngineUI(QWidget):
         clip_layout.addWidget(self.clip_length_label)
 
         self.clip_length_input = QSpinBox(self)
-        self.clip_length_input.setRange(5, 120)
+        self.clip_length_input.setRange(30, 300)
         self.clip_length_input.setSingleStep(5)
         self.clip_length_input.setValue(5)
         self.clip_length_input.setSuffix("s")
@@ -58,15 +59,38 @@ class SearchEngineUI(QWidget):
 
         search_options_layout = QHBoxLayout()
 
+        self.intersection_search_checkbox = QCheckBox("Intersection search", self)
+        self.intersection_search_checkbox.setFont(QFont("Arial", 12))
+        self.intersection_search_checkbox.setStyleSheet("color: #333333;")
+        search_options_layout.addWidget(self.intersection_search_checkbox)
+
         self.phase_search_checkbox = QCheckBox("Phase search", self)
         self.phase_search_checkbox.setFont(QFont("Arial", 12))
         self.phase_search_checkbox.setStyleSheet("color: #333333;")
         search_options_layout.addWidget(self.phase_search_checkbox)
 
-        self.rank_search_checkbox = QCheckBox("Rank search", self)
-        self.rank_search_checkbox.setFont(QFont("Arial", 12))
-        self.rank_search_checkbox.setStyleSheet("color: #333333;")
-        search_options_layout.addWidget(self.rank_search_checkbox)
+        self.fuzziness_search_checkbox = QCheckBox("Fuzziness search", self)
+        self.fuzziness_search_checkbox.setFont(QFont("Arial", 12))
+        self.fuzziness_search_checkbox.setStyleSheet("color: #333333;")
+        search_options_layout.addWidget(self.fuzziness_search_checkbox)
+
+
+
+        self.checkbox_group = QButtonGroup(self)
+        self.checkbox_group.addButton(self.intersection_search_checkbox)
+        self.checkbox_group.addButton(self.phase_search_checkbox)
+        self.checkbox_group.addButton(self.fuzziness_search_checkbox)
+        self.checkbox_group.setExclusive(True)
+
+        def store_selection(clicked_button):
+            if clicked_button == self.intersection_search_checkbox:
+                self.selected_option = "intersection"
+            elif clicked_button == self.phase_search_checkbox:
+                self.selected_option = "phase"
+            elif clicked_button == self.fuzziness_search_checkbox:
+                self.selected_option = "fuzziness"
+
+        self.checkbox_group.buttonClicked.connect(store_selection)
 
         search_option_frame_layout.addLayout(search_options_layout)
         layout.addWidget(search_option_frame)
@@ -130,9 +154,15 @@ class SearchEngineUI(QWidget):
         self.result_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         self.result_table.cellDoubleClicked.connect(self.show_detail_window)
 
+        self.search_status_label = QLabel(self)
+        self.search_status_label.setText("finished")
+        self.search_status_label.hide()
 
         layout.addWidget(self.search_input)
+
+
         layout.addWidget(self.search_button)
+        layout.addWidget(self.search_status_label)
         #layout.addWidget(self.result_area)
         layout.addWidget(self.result_table)
         self.setLayout(layout)
@@ -153,26 +183,31 @@ class SearchEngineUI(QWidget):
         self.animation.finished.connect(lambda: self.search_button.setGeometry(self.original_geometry))
 
         self.animation.start()
+
+        self.search_status_label.setText("searching...")
+        self.search_status_label.show()
+        self.perform_search()
         self.perform_search()
 
     def perform_search(self):
         clip_length = self.clip_length_input.value()
         query_text = self.search_input.text()
 
+        search_thread = threading.Thread(target=self.do_search, args=(query_text, clip_length))
+        search_thread.start()
 
-
-        results = self.searcher.search(query_text)
-        completed = self.searcher.complete_segment(results)
-        completed = self.searcher.rerank_result(completed)
-
-        self.completed_data = completed
-
-        self.result_table.setRowCount(len(completed))
-        for row, clip in enumerate(completed):
-            self.result_table.setItem(row, 0, QTableWidgetItem(str(clip.show_name)))
-            self.result_table.setItem(row, 1, QTableWidgetItem(str(clip.episode_name)))
-            self.result_table.setItem(row, 2, QTableWidgetItem(str(int(round(clip.time, 0)))+"["+str(clip.start)+","+str(clip.end)+"]"))
-            self.result_table.setItem(row, 3, QTableWidgetItem(str(round(clip.score, 10))))
+        # results = self.searcher.search(query_text)
+        # completed = self.searcher.complete_segment(results)
+        # completed = self.searcher.rerank_result(completed)
+        #
+        # self.completed_data = completed
+        #
+        # self.result_table.setRowCount(len(completed))
+        # for row, clip in enumerate(completed):
+        #     self.result_table.setItem(row, 0, QTableWidgetItem(str(clip.show_name)))
+        #     self.result_table.setItem(row, 1, QTableWidgetItem(str(clip.episode_name)))
+        #     self.result_table.setItem(row, 2, QTableWidgetItem(str(int(round(clip.time, 0)))+"["+str(clip.start)+","+str(clip.end)+"]"))
+        #     self.result_table.setItem(row, 3, QTableWidgetItem(str(round(clip.score, 10))))
 
         # results = f"search result：\nsearch query：{query_text}\nclip length：{clip_length}s\n"
         # output = ""
@@ -187,6 +222,28 @@ class SearchEngineUI(QWidget):
         #     j += 1
         #
         # self.result_area.setText(output)
+
+    def update_result_table(self):
+        completed = self.completed_data
+
+        self.result_table.setRowCount(len(completed))
+        for row, clip in enumerate(completed):
+            self.result_table.setItem(row, 0, QTableWidgetItem(str(clip.show_name)))
+            self.result_table.setItem(row, 1, QTableWidgetItem(str(clip.episode_name)))
+            self.result_table.setItem(row, 2, QTableWidgetItem(
+                str(int(round(clip.time, 0))) + "[" + str(clip.start_time) + "," + str(clip.end_time) + "]"))
+            self.result_table.setItem(row, 3, QTableWidgetItem(str(round(clip.score, 10))))
+
+    def do_search(self, query_text, clip_length):
+        results = self.searcher.search(query_text)
+        completed = self.searcher.complete_segment(results, clip_length)
+        completed = self.searcher.rerank_result(completed)
+
+        self.completed_data = completed
+
+        self.update_result_table()
+        self.search_status_label.setText("finished")
+
 
     def show_detail_window(self, row, _):
         clip = self.completed_data[row]
