@@ -101,10 +101,10 @@ class SearchEngineUI(QWidget):
         self.intersection_search_checkbox.setStyleSheet("color: #333333;")
         search_options_layout.addWidget(self.intersection_search_checkbox)
 
-        self.phase_search_checkbox = QCheckBox("Phase search", self)
-        self.phase_search_checkbox.setFont(QFont("Arial", 12))
-        self.phase_search_checkbox.setStyleSheet("color: #333333;")
-        search_options_layout.addWidget(self.phase_search_checkbox)
+        self.phrase_search_checkbox = QCheckBox("Phrase search", self)
+        self.phrase_search_checkbox.setFont(QFont("Arial", 12))
+        self.phrase_search_checkbox.setStyleSheet("color: #333333;")
+        search_options_layout.addWidget(self.phrase_search_checkbox)
 
         self.fuzziness_search_checkbox = QCheckBox("Fuzziness search", self)
         self.fuzziness_search_checkbox.setFont(QFont("Arial", 12))
@@ -116,7 +116,7 @@ class SearchEngineUI(QWidget):
         self.checkbox_group = QButtonGroup(self)
         self.checkbox_group.addButton(self.union_search_checkbox)
         self.checkbox_group.addButton(self.intersection_search_checkbox)
-        self.checkbox_group.addButton(self.phase_search_checkbox)
+        self.checkbox_group.addButton(self.phrase_search_checkbox)
         self.checkbox_group.addButton(self.fuzziness_search_checkbox)
         self.checkbox_group.setExclusive(True)
 
