@@ -11,22 +11,131 @@ class Searcher:
 
         self.client =  Elasticsearch(config["url"])
 
-    def search(self, query, number_of_results=100):
-        result = self.client.search(index=self.index_name, body={
-            "from": 0,
-            "size": number_of_results, # how many results to view
-            "query": {
-                "multi_match": {
-                    "query": query,
-                    "fields": [
-                        "episode_description^0.2" ,
-                        "text"     
-                    ]
+    def build_fuzzy_phrase_query(self, text, field="text", fuzziness="AUTO", slop=0, in_order=True):
+        words = text.strip().split()
+
+        clauses = []
+        for word in words:
+            clause = {
+                "span_multi": {
+                    "match": {
+                        "fuzzy": {
+                            field: {
+                                "value": word,
+                                "fuzziness": fuzziness
+                            }
+                        }
+                    }
                 }
             }
-        })
-        return result
-    
+            clauses.append(clause)
+
+        query = {
+            "query": {
+                "span_near": {
+                    "clauses": clauses,
+                    "slop": slop,
+                    "in_order": in_order
+                }
+            }
+        }
+
+        return query
+
+    def search(self, query, number_of_results=100, type="multi_search"):
+        if type == "intersection":
+            # result = self.client.search(index=self.index_name, body={
+            #     "from": 0,
+            #     "size": number_of_results, # how many results to view
+            #     "query": {
+            #         "multi_match": {
+            #             "query": query,
+            #             "fields": [
+            #                 # "episode_description^0.2" ,
+            #                 "text"
+            #             ],
+            #             "operator": "and"
+            #         }
+            #     }
+            # })
+
+
+            result = self.client.search(index=self.index_name,
+                                        body={
+                                            "from": 0,
+                                            "size": number_of_results,
+                                            "query": {
+                                                "bool": {"must": [{"match": {"text": term}} for term in query.split()]}}
+                                        }
+                                        )
+            return result
+        elif type == "fuzziness":
+            # result = self.client.search(index=self.index_name, body={
+            #     "from": 0,
+            #     "size": number_of_results,
+            #     "query": {
+            #         "multi_match": {
+            #             "query": query,
+            #             "fields": [
+            #                 "episode_description^0.2",
+            #                 "text"
+            #             ],
+            #             "fuzziness": "AUTO"
+            #         }
+            #     }
+            # })
+            # return result
+            dsl = self.build_fuzzy_phrase_query(query)
+
+            result = self.client.search(index=self.index_name, body=dsl)
+            return result
+        elif type == "phrase":
+            # result = self.client.search(index=self.index_name, body={
+            #     "from": 0,
+            #     "size": number_of_results,
+            #     "query": {
+            #         "multi_match": {
+            #             "query": query,
+            #             "fields": [
+            #                 #"episode_description^0.2",
+            #                 "text"
+            #             ],
+            #             "type": "phrase"
+            #         }
+            #     }
+            # })
+            result = self.client.search(
+                index=self.index_name,
+                body={
+                    "from": 0,
+                    "size": number_of_results,
+                    "query": {
+                        "match_phrase": {
+                            "text": query
+                        }
+                    }
+                }
+            )
+
+            return result
+
+        elif type == "union":
+            result = self.client.search(index=self.index_name, body={
+                "from": 0,
+                "size": number_of_results, # how many results to view
+                "query": {
+                    "multi_match": {
+                        "query": query,
+                        "fields": [
+                            # "episode_description^0.2" ,
+                            "text"
+                        ]
+                    }
+                }
+            })
+            return result
+
+
     def get_document(self, episode_id, segment_id):
         result = self.client.search(index=self.index_name, body={
         "from": 0,
@@ -160,8 +269,8 @@ class N_clip:
         self.score = 1.0
         self.show_name = None
         self.episode_name = None
-        self.start = None
-        self.end = None
+        self.start_time = None
+        self.end_time = None
     
     def set_text(self, text):
         self.text = text
@@ -179,8 +288,8 @@ class N_clip:
         self.episode_name = episode_name
 
     def set_start_end_time(self, start, end):
-        self.start = start
-        self.end = end
+        self.start_time = start
+        self.end_time = end
     
 
 

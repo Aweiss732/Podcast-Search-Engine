@@ -1,4 +1,6 @@
 import sys
+import time
+
 from PyQt5.QtWidgets import QTableWidget, QHeaderView, QApplication, QWidget, QVBoxLayout, QSpinBox, QHBoxLayout, QLineEdit, QCheckBox, QPushButton, QTextEdit, QLabel, QFrame, QDialog, QTableWidgetItem, QButtonGroup
 
 from PyQt5.QtGui import QFont, QIcon
@@ -57,7 +59,42 @@ class SearchEngineUI(QWidget):
         clip_layout.addWidget(self.clip_length_input)
         search_option_frame_layout.addLayout(clip_layout)
 
+
+        result_number_layout = QHBoxLayout()
+        self.result_number_label = QLabel("Number of retrieved documents:", self)
+        self.result_number_label.setFont(QFont("Arial", 12))
+        self.result_number_label.setStyleSheet("color: #333333;")
+        result_number_layout.addWidget(self.result_number_label)
+
+        self.result_number_input = QSpinBox(self)
+        self.result_number_input.setRange(10, 1000)
+        self.result_number_input.setSingleStep(5)
+        self.result_number_input.setValue(5)
+        # self.result_number_input.setSuffix("s")
+        self.result_number_input.setFont(QFont("Arial", 12))
+        self.result_number_input.setStyleSheet(
+            """
+            QSpinBox {
+                border: 2px solid #cccccc;
+                border-radius: 5px;
+                padding: 5px;
+                background-color: #ffffff;
+            }
+            QSpinBox:focus {
+                border: 2px solid #0078d7;
+            }
+            """
+        )
+        result_number_layout.addWidget(self.result_number_input)
+
+        search_option_frame_layout.addLayout(result_number_layout)
+
         search_options_layout = QHBoxLayout()
+
+        self.union_search_checkbox = QCheckBox("Union search", self)
+        self.union_search_checkbox.setFont(QFont("Arial", 12))
+        self.union_search_checkbox.setStyleSheet("color: #333333;")
+        search_options_layout.addWidget(self.union_search_checkbox)
 
         self.intersection_search_checkbox = QCheckBox("Intersection search", self)
         self.intersection_search_checkbox.setFont(QFont("Arial", 12))
@@ -77,16 +114,19 @@ class SearchEngineUI(QWidget):
 
 
         self.checkbox_group = QButtonGroup(self)
+        self.checkbox_group.addButton(self.union_search_checkbox)
         self.checkbox_group.addButton(self.intersection_search_checkbox)
         self.checkbox_group.addButton(self.phase_search_checkbox)
         self.checkbox_group.addButton(self.fuzziness_search_checkbox)
         self.checkbox_group.setExclusive(True)
 
         def store_selection(clicked_button):
-            if clicked_button == self.intersection_search_checkbox:
+            if clicked_button == self.union_search_checkbox:
+                self.selected_option = "union"
+            elif clicked_button == self.intersection_search_checkbox:
                 self.selected_option = "intersection"
             elif clicked_button == self.phase_search_checkbox:
-                self.selected_option = "phase"
+                self.selected_option = "phrase"
             elif clicked_button == self.fuzziness_search_checkbox:
                 self.selected_option = "fuzziness"
 
@@ -192,8 +232,9 @@ class SearchEngineUI(QWidget):
     def perform_search(self):
         clip_length = self.clip_length_input.value()
         query_text = self.search_input.text()
+        result_number = self.result_number_input.value()
 
-        search_thread = threading.Thread(target=self.do_search, args=(query_text, clip_length))
+        search_thread = threading.Thread(target=self.do_search, args=(query_text, clip_length, result_number))
         search_thread.start()
 
         # results = self.searcher.search(query_text)
@@ -234,15 +275,16 @@ class SearchEngineUI(QWidget):
                 str(int(round(clip.time, 0))) + "[" + str(clip.start_time) + "," + str(clip.end_time) + "]"))
             self.result_table.setItem(row, 3, QTableWidgetItem(str(round(clip.score, 10))))
 
-    def do_search(self, query_text, clip_length):
-        results = self.searcher.search(query_text)
+    def do_search(self, query_text, clip_length, result_number=10):
+        start = time.time()
+        results = self.searcher.search(query_text, result_number, self.selected_option) # phrase multi_search
         completed = self.searcher.complete_segment(results, clip_length)
-        completed = self.searcher.rerank_result(completed)
+        # completed = self.searcher.rerank_result(completed)
 
         self.completed_data = completed
-
         self.update_result_table()
-        self.search_status_label.setText("finished")
+        end = time.time()
+        self.search_status_label.setText("finished in " + str(int(end - start)) + "s")
 
 
     def show_detail_window(self, row, _):
