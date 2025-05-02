@@ -313,7 +313,7 @@ class DetailWindow(QDialog):
         layout.addWidget(text_edit)
 
 if __name__ == "__main__":
-    path = "mini"
+    path = "podcast_transcripts"
     searcher = Searcher(path)
 
     app = QApplication(sys.argv)
