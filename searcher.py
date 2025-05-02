@@ -9,7 +9,7 @@ class Searcher:
         with open("config.yaml", "r") as f:
             config = yaml.safe_load(f)
 
-        self.client =  Elasticsearch(config["url"])
+        self.client =  Elasticsearch(['http://localhost:9200'], basic_auth=('elastic', 'mvVwYRWg'))
 
     def build_fuzzy_phrase_query(self, text, field="text", fuzziness="AUTO", slop=0, in_order=True):
         words = text.strip().split()
@@ -42,7 +42,7 @@ class Searcher:
 
         return query
 
-    def search(self, query, number_of_results=100, type="multi_search"):
+    def search(self, query, number_of_results=20, type="multi_search"):
         if type == "intersection":
             # result = self.client.search(index=self.index_name, body={
             #     "from": 0,
@@ -68,6 +68,20 @@ class Searcher:
                                                 "bool": {"must": [{"match": {"text": term}} for term in query.split()]}}
                                         }
                                         )
+            """
+            result = self.client.search(index=self.index_name,
+                                        body={
+                                            "query": {
+                                                "match": {
+                                                "text": {
+                                                    "query": query,
+                                                    "operator": "and",
+                                                }
+                                                }
+                                            }
+                                            }
+                                        )
+                                        """
             return result
         elif type == "fuzziness":
             # result = self.client.search(index=self.index_name, body={
@@ -206,17 +220,18 @@ class Searcher:
                 j += 1
 
             # Create and set the text for the clip
-            clip = N_clip(episode_id)
-            clip.text = segment.strip()
-            clip.time = total_time
-            clip.score *= hit['_score'] 
-            clip.start_time =  hit['_source'].get("start_time")
-            clip.end_time = clip.start_time + clip.time
-            clip.episode_name = hit["_source"].get("episode_name")
-            clip.show_name = hit["_source"].get("show_name")
-            clip.show_description = hit["_source"].get("show_description")
-            
-            completed.append(clip)
+            if total_time >= seconds*3/4:
+                clip = N_clip(episode_id)
+                clip.text = segment.strip()
+                clip.time = total_time
+                clip.score *= hit['_score'] 
+                clip.start_time =  hit['_source'].get("start_time")
+                clip.end_time = clip.start_time + clip.time
+                clip.episode_name = hit["_source"].get("episode_name")
+                clip.show_name = hit["_source"].get("show_name")
+                clip.show_description = hit["_source"].get("show_description")
+                
+                completed.append(clip)
             i += 1  # Move to the next result
         
         return completed
@@ -294,7 +309,7 @@ class N_clip:
 
 
 if __name__ == "__main__":
-    path = "podcast_transcripts"
+    path = "mini"
     searcher = Searcher(path)
 
     query = ""
@@ -304,10 +319,10 @@ if __name__ == "__main__":
         if query == "EXIT":
             break
         start = time.time()
-        result = searcher.search(query)
+        result = searcher.search(query, type= "union")
         #result = searcher.search(query, type="phrase")
         completed = searcher.complete_segment(result)
-        completed = searcher.rerank_result(completed)
+        #completed = searcher.rerank_result(completed)
         searcher.print_search(completed)
         end = time.time()
         print("\nSearch time:", end-start)

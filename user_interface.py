@@ -1,6 +1,5 @@
 import sys
 import time
-
 from PyQt5.QtWidgets import QTableWidget, QHeaderView, QApplication, QWidget, QVBoxLayout, QSpinBox, QHBoxLayout, QLineEdit, QCheckBox, QPushButton, QTextEdit, QLabel, QFrame, QDialog, QTableWidgetItem, QButtonGroup
 
 from PyQt5.QtGui import QFont, QIcon
@@ -125,7 +124,7 @@ class SearchEngineUI(QWidget):
                 self.selected_option = "union"
             elif clicked_button == self.intersection_search_checkbox:
                 self.selected_option = "intersection"
-            elif clicked_button == self.phase_search_checkbox:
+            elif clicked_button == self.phrase_search_checkbox:
                 self.selected_option = "phrase"
             elif clicked_button == self.fuzziness_search_checkbox:
                 self.selected_option = "fuzziness"
@@ -314,7 +313,7 @@ class DetailWindow(QDialog):
         layout.addWidget(text_edit)
 
 if __name__ == "__main__":
-    path = "podcast_transcripts"
+    path = "mini"
     searcher = Searcher(path)
 
     app = QApplication(sys.argv)
