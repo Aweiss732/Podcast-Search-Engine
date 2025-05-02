@@ -71,6 +71,8 @@ class Searcher:
             
             result = self.client.search(index=self.index_name,
                                         body={
+                                            "from": 0,
+                                            "size": number_of_results, # how many results to view
                                             "query": {
                                                 "match": {
                                                 "text": {
