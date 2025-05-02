@@ -9,7 +9,7 @@ class Searcher:
         with open("config.yaml", "r") as f:
             config = yaml.safe_load(f)
 
-        self.client =  Elasticsearch(['http://localhost:9200'], basic_auth=('elastic', 'mvVwYRWg'))
+        self.client =  Elasticsearch(config["url"])
 
     def build_fuzzy_phrase_query(self, text, field="text", fuzziness="AUTO", slop=0, in_order=True):
         words = text.strip().split()
@@ -60,15 +60,15 @@ class Searcher:
             # })
 
 
-            result = self.client.search(index=self.index_name,
+            """ result = self.client.search(index=self.index_name,
                                         body={
                                             "from": 0,
                                             "size": number_of_results,
                                             "query": {
                                                 "bool": {"must": [{"match": {"text": term}} for term in query.split()]}}
                                         }
-                                        )
-            """
+                                        ) """
+            
             result = self.client.search(index=self.index_name,
                                         body={
                                             "query": {
@@ -81,7 +81,7 @@ class Searcher:
                                             }
                                             }
                                         )
-                                        """
+                                       
             return result
         elif type == "fuzziness":
             # result = self.client.search(index=self.index_name, body={
@@ -309,7 +309,7 @@ class N_clip:
 
 
 if __name__ == "__main__":
-    path = "mini"
+    path = "podcast_transcripts"
     searcher = Searcher(path)
 
     query = ""
