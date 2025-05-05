@@ -86,25 +86,24 @@ class Searcher:
                                        
             return result
         elif type == "fuzziness":
-            # result = self.client.search(index=self.index_name, body={
-            #     "from": 0,
-            #     "size": number_of_results,
-            #     "query": {
-            #         "multi_match": {
-            #             "query": query,
-            #             "fields": [
-            #                 "episode_description^0.2",
-            #                 "text"
-            #             ],
-            #             "fuzziness": "AUTO"
-            #         }
-            #     }
-            # })
+             result = self.client.search(index=self.index_name, body={
+                 "from": 0,
+                 "size": number_of_results,
+                 "query": {
+                     "multi_match": {
+                         "query": query,
+                         "fields": [
+                             "text"
+                         ],
+                         "fuzziness": "AUTO"
+                     }
+                 }
+             })
             # return result
-            dsl = self.build_fuzzy_phrase_query(query)
+            #dsl = self.build_fuzzy_phrase_query(query)
 
-            result = self.client.search(index=self.index_name, body=dsl)
-            return result
+            #result = self.client.search(index=self.index_name, body=dsl)
+             return result
         elif type == "phrase":
             # result = self.client.search(index=self.index_name, body={
             #     "from": 0,
